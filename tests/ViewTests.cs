@@ -179,6 +179,105 @@ namespace SlotDesk
             ViewTests.Draw(Screen,656,820,root,"Small");
             Console.WriteLine("PASS UI: initial, quota, small, editable matrix, storage, isolation, 5 profiles");
         }
+        public void CheckBrowserFlow(string root)
+        {
+            var folder=Directory.CreateDirectory(Path.Combine(data.Root,"mock-browsers")).FullName;
+            foreach(var app in new[]{@"Microsoft\Edge\Application\msedge.exe",@"Google\Chrome\Application\chrome.exe"})
+            {
+                string path=Path.Combine(folder,app);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                using(File.Create(path)) {}
+                Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path)),@"User Data\Default"));
+            }
+            Directory.CreateDirectory(Path.Combine(folder,@"Google\Chrome\User Data\Profile 1"));
+            var choices=BrowserChoice.Scan(folder,folder);
+            var opened=new List<BrowserChoice>();
+            Action<BrowserChoice,string> open=(choice,url)=>{
+                if(url!="https://auth.openai.com/fake") throw new Exception("Unexpected test URL");
+                opened.Add(choice);
+            };
+            var panel=new BrowserPanel(this,-1,choices,()=>{},open);
+            Action<BrowserPanel,int> click=(p,i)=>p.entries[i].Button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            click(panel,1);click(panel,3);
+            if(panel.entries[0].Selected || !panel.entries[1].Selected || !panel.entries[3].Selected)
+                throw new Exception("Default vs specific profiles");
+            var wrap=new Border { Child=panel.Body, Resources=Screen.Resources, Background=Art.B("#101215") };
+            System.Windows.Documents.TextElement.SetFontFamily(wrap,new FontFamily("Segoe UI, Microsoft YaHei UI"));
+            ViewTests.Draw(wrap,632,556,root,"Browser");
+            ViewTests.Draw(wrap,465,430,root,"BrowserSmall");
+            string project=Path.Combine(root,"sample");
+            data.Slots[0].Shares[project]=60;
+            slots[1].Running=true;
+            slots[2].Error="unknown";
+            Environment.SetEnvironmentVariable("TRIO_CASE","browser");
+            var batch=panel.Connect();
+            if(!panel.Running || !panel.Connect().IsCompleted) throw new Exception("Serial login guard");
+            WaitFor(batch);
+            if(panel.Running || !opened.SequenceEqual(new[]{choices[1],choices[3]}) ||
+                slots.Take(3).Any(s=>s.Account.SignedIn) || !slots.Skip(3).All(s=>s.Account.IsChat && s.Account.First.Remaining==76)
+                || data.Home(3)==data.Home(4) || !panel.Message.Contains("已连接 2"))
+                throw new Exception("Sequential browser authorization and quotas");
+            if(File.ReadAllText(Path.Combine(data.Root,"profiles.json")).Contains("@example.invalid"))
+                throw new Exception("Email in settings");
+            string existing=data.Home(3);
+            Environment.SetEnvironmentVariable("TRIO_CASE","empty");
+            click(panel,0);
+            WaitFor(panel.Connect());
+            if(slots.Count!=6 || !slots[5].Account.IsChat || existing!=data.Home(3))
+                throw new Exception("Add beyond five");
+            click(panel,1);click(panel,2);
+            WaitFor(panel.Connect());
+            if(slots.Count!=7 || !Duplicate(6) || !slots[5].Account.IsChat ||
+                !panel.Message.Contains("相同") || opened.Count!=4 || !panel.entries[2].Selected)
+                throw new Exception("Duplicate warning, keep logins, pause queue");
+            Console.WriteLine("PASS browser UI: selected profiles, isolation, automatic quota refresh, expansion, duplicate pause");
+
+            Environment.SetEnvironmentVariable("TRIO_CASE","cancel-browser");
+            var early=new BrowserPanel(this,-1,choices,()=>{},open);
+            var pending=early.Connect();
+            early.Stop();
+            WaitFor(pending);
+            if(opened.Count!=4 || slots.Count!=8 || !slots[7].VerifiedEmpty)
+                throw new Exception("Cancellation before browser dispatch");
+            var ui=Dispatcher.CurrentDispatcher;
+            BrowserPanel cancel=null;
+            cancel=new BrowserPanel(this,-1,choices,()=>{},(choice,url)=>{
+                open(choice,url);
+                ui.BeginInvoke(new Action(()=>cancel.Stop()));
+            });
+            click(cancel,1);click(cancel,2);
+            WaitFor(cancel.Connect());
+            if(slots.Count!=8 || slots[7].Account.SignedIn || !slots[7].VerifiedEmpty ||
+                opened.Count!=5 || cancel.Running || !cancel.Message.Contains("停止"))
+                throw new Exception("Cancellation reconciles empty login and stops queue");
+            Environment.SetEnvironmentVariable("TRIO_CASE","limit-browser");
+            var limit=new BrowserPanel(this,-1,choices,()=>{},open);
+            click(limit,1);click(limit,2);
+            WaitFor(limit.Connect());
+            if(slots.Count!=8 || slots[7].Account.SignedIn || opened.Count!=6 ||
+                !limit.Message.Contains("设备") || limit.Message.Contains("SECRET"))
+                throw new Exception("Stop on official device limit without disclosing server detail");
+            Environment.SetEnvironmentVariable("TRIO_CASE","browser");
+            var single=new BrowserPanel(this,0,choices,()=>{},open);
+            click(single,1);click(single,2);
+            WaitFor(single.Connect());
+            if(opened.Count!=7 || opened.Last()!=choices[2] || !slots[0].Account.IsChat ||
+                data.Slots[0].Percent(project)!=60 || !slots[7].VerifiedEmpty)
+                throw new Exception("Targeted login preserves allocation");
+            Environment.SetEnvironmentVariable("TRIO_CASE",null);
+            Console.WriteLine("PASS browser UI: cancellation, reuse of verified empty slot, device limit, targeted login");
+        }
+        void WaitFor(System.Threading.Tasks.Task task)
+        {
+            var timeout=DateTime.Now.AddSeconds(60);
+            while(!task.IsCompleted)
+            {
+                if(DateTime.Now>timeout) throw new TimeoutException();
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                System.Threading.Thread.Sleep(15);
+            }
+            task.GetAwaiter().GetResult();
+        }
         void Pump()
         {
             var timeout=DateTime.Now.AddSeconds(30);
@@ -217,6 +316,8 @@ namespace SlotDesk
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 var dir=Path.Combine(args[0],"View-"+Guid.NewGuid().ToString("N"));
                 var desk=new Desk(new Store(dir),new Window(),"codex.exe");
+                var browser=new Desk(new Store(dir+"-browser"),new Window(),Path.Combine(args[0],"FakeCodex.exe"));
+                browser.CheckBrowserFlow(args[0]);
                 desk.CheckViews(args[0]);
                 return 0;
             }

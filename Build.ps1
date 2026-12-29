@@ -12,7 +12,7 @@ $src=@(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEach-Object 
 if ($LASTEXITCODE) { throw 'Build failed' }
 if (!$Test) { return }
 $unit=Join-Path $PSScriptRoot 'tests'
-$plans=@('FakeCodex','ProtocolTests','AllowanceTests','ViewTests','QuizTests','ProbeStub','ProbeTests')
+$plans=@('FakeCodex','ProtocolTests','BrowserChoiceTests','AllowanceTests','ViewTests','QuizTests','ProbeStub','ProbeTests')
 if ($Real) { $plans+='ConcurrentTests' }
 foreach ($suite in $plans) {
     if ($suite -eq 'ViewTests') {
@@ -24,7 +24,7 @@ foreach ($suite in $plans) {
     } elseif ($suite -eq 'ProbeTests') {
         & $csc @common /target:exe "/out:$OutDir\ProbeTests.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Probe.cs" "$unit\ProbeTests.cs"
     } else {
-        & $csc @common /target:exe "/out:$OutDir\$suite.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Allowance.cs" "$unit\$suite.cs"
+        & $csc @common /target:exe "/out:$OutDir\$suite.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\BrowserChoice.cs" "$PSScriptRoot\Allowance.cs" "$unit\$suite.cs"
     }
     if ($LASTEXITCODE) { throw "Compilation failed - $suite" }
 }
@@ -32,6 +32,8 @@ $opts=@("$OutDir\FakeCodex.exe",$OutDir)
 if ($Real) { $opts+='--real' }
 & "$OutDir\ProtocolTests.exe" @opts
 if ($LASTEXITCODE) { throw 'Protocol tests failed' }
+& "$OutDir\BrowserChoiceTests.exe" $OutDir
+if ($LASTEXITCODE) { throw 'Browser profile tests failed' }
 & "$OutDir\AllowanceTests.exe"
 if ($LASTEXITCODE) { throw 'Allowance tests failed' }
 & "$OutDir\QuizTests.exe"

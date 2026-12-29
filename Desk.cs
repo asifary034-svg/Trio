@@ -16,7 +16,7 @@ namespace SlotDesk
         public Account Account=new Account();
         public string Busy, Error;
         public CancellationTokenSource Cancel;
-        public bool Running, FinishPending, Alerted;
+        public bool Running, FinishPending, Alerted, VerifiedEmpty;
         public bool LoggingIn { get { return Cancel != null; } }
         public bool Working { get { return Busy != null; } }
     }
@@ -55,8 +55,8 @@ namespace SlotDesk
             choose.Click+=delegate{ChooseAccount();};
             view.Click+=delegate{preferCompact=!preferCompact;Reflow();};
             Art.Content(assign,"budget","额度分配");
-            Art.Content(add,"plus","添加账号");
-            add.Click+=delegate { AddAccount(); };
+            Art.Content(add,"browser","从浏览器添加","从已有浏览器登录添加账号，或新增空卡片");
+            add.Click+=delegate { OpenBrowser(-1); };
             assign.Click+=delegate { Allocation(); };
             watch.Click+=delegate { ToggleAuto(); };
             privacy=Get<Button>("Privacy");
@@ -91,7 +91,7 @@ namespace SlotDesk
             var vis=w>845 ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("Product").Visibility=Get<Border>("Sep").Visibility=vis;
             Get<TextBlock>("Count").Visibility=w>=838 ? Visibility.Visible : Visibility.Collapsed;
-            var spacing=new Thickness(w<760?6:16,0,w<760?6:16,0);
+            var spacing=new Thickness(w<760?4:14,0,w<760?4:14,0);
             add.Padding=assign.Padding=refresh.Padding=choose.Padding=spacing;
         }
         bool Duplicate(int i)
@@ -223,7 +223,7 @@ namespace SlotDesk
                 content.Children.Add(group);
                 string note;
                 bool warning=true;
-                if (Duplicate(i)) note="该账号已在其他卡片登录";
+                if (Duplicate(i)) note="其他卡片也有此账号或邮箱";
                 else if (p.Low(a)) note="剩余 ≤ "+p.Alert+"%    ·    "+a.Updated.Value.ToString("HH:mm")+" 更新";
                 else if (a.Blocked) note="当前用量受限，请查看官方用量页";
                 else if ((a.First!=null && a.First.Remaining==0) || (a.Second!=null && a.Second.Remaining==0)) note="有周期的套餐额度已用完";

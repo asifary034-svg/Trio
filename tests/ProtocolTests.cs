@@ -149,7 +149,13 @@ namespace SlotDeskTest
                     await bridge.Login(url =>
                     {
                         invoked = true;
-                        if (delay == 0) stop.Cancel();
+                        if (delay == 0)
+                        {
+                            stop.Cancel();
+                            // Validate the installed CLI's actual URL without opening a browser.
+                            var link = BrowserChoice.Scan(null)[0].StartInfo(url);
+                            Check(link.UseShellExecute && link.FileName == url, "compatible browser launch");
+                        }
                         else stop.CancelAfter(delay);
                     }, stop.Token);
                 }

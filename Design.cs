@@ -58,6 +58,7 @@ namespace SlotDesk
             return new Border { Background=B(bg), CornerRadius=new CornerRadius(r) };
         }
         static readonly Dictionary<string,string> Paths = new Dictionary<string,string> {
+            {"browser","M3,6 Q3,3 6,3 H18 Q21,3 21,6 V18 Q21,21 18,21 H6 Q3,21 3,18 Z M3,9 H21 M6,6 H6.25 M9,6 H9.25 M9,15 H15 M12,12 V18"},
             {"pulse","M2,13 H6 L9,4 L14,20 L17,10 L19,13 H22"},
             {"table","M3,5 H5 M9,5 H21 M3,12 H5 M9,12 H21 M3,19 H5 M9,19 H21"},
             {"grid","M3,3 H10 V10 H3Z M14,3 H21 V10 H14 Z M3,14 H10 V21 H3 Z M14,14 H21 V21 H14Z"},

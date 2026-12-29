@@ -12,7 +12,10 @@ namespace SlotDeskTest
         private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
         private static readonly string Scenario = Environment.GetEnvironmentVariable("TRIO_CASE") ?? "";
         private const string LoginId = "11111111-2222-4333-8444-555555555555";
-        private static bool signedOut = Scenario == "empty";
+        private static bool signedOut = Scenario == "empty" || Scenario == "browser" ||
+            Scenario == "cancel-browser" || Scenario == "limit-browser";
+        private static readonly string Identity = Scenario == "browser" ?
+            Path.GetFileName(Environment.GetEnvironmentVariable("CODEX_HOME")).Substring(8,8) : "demo";
         private static bool apiKey = Scenario == "api";
         private static bool pending;
 
@@ -38,7 +41,7 @@ namespace SlotDeskTest
             if (apiKey) return new { type = "apiKey" };
             return new
             {
-                type = "chatgpt", email = "demo@example.invalid",
+                type = "chatgpt", email = Identity+"@example.invalid",
                 planType = "plus"
             };
         }
@@ -83,10 +86,10 @@ namespace SlotDeskTest
                 ? "https://auth.openai.com.example.invalid/fake"
                 : "https://auth.openai.com/fake";
             Reply(id, new { type = "chatgpt", loginId = LoginId, authUrl });
-            if (Scenario == "pending") return;
+            if (Scenario == "pending" || Scenario == "cancel-browser") return;
             pending = false;
             Notify("account/login/completed", new { loginId = "another-login", success = false, error = "Ignore" });
-            if (Scenario == "device")
+            if (Scenario == "device" || Scenario == "limit-browser")
             {
                 Notify("account/login/completed", new { loginId = LoginId, success = false, error = "Device limit SECRET_SHOULD_NOT_LEAK" });
                 return;
@@ -114,7 +117,7 @@ namespace SlotDeskTest
                     break;
                 case "account/read":
                     Reply(id, new { account = Account(), requiresOpenaiAuth = true,
-                        userId = signedOut || apiKey ? null : "user-demo-001" });
+                        userId = signedOut || apiKey ? null : "user-"+Identity+"-001" });
                     break;
                 case "account/rateLimits/read":
                     RateLimits(id);

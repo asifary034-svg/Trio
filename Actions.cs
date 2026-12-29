@@ -37,7 +37,7 @@ namespace SlotDesk
         }
         void OnTick(object sender, EventArgs e)
         {
-            if(!qualityOpen && owner.IsEnabled && File.Exists(exe)) RefreshAll();
+            if(!qualityOpen && !browserOpen && owner.IsEnabled && File.Exists(exe)) RefreshAll();
         }
         void Notify(Slot s, Profile p)
         {
@@ -189,11 +189,11 @@ namespace SlotDesk
         void Help()
         {
             if (Dialog("使用 Trio 管理 Codex CLI",
-                "1   在卡片上登录自己的 ChatGPT 账号。请在浏览器核对账号，设备可登录的付费账号数量由官方决定。\n\n"+
+                "1   点「从浏览器添加」选择已有配置，逐个核对账号并授权。也可点「添加空卡片」预留位置。设备可登录的付费账号数量由官方决定。\n\n"+
                 "2   打开「额度分配」，添加文件夹并给各账号填写项目比例。点「按项目选账号」，选择项目，再用指定账号打开新会话。\n\n"+
                 "3   按 Ctrl+R 或开启自动刷新。各账号单独计量。保持 Trio 打开，CLI 关闭时会再查一次并估算项目消耗。用量页使用浏览器当前账号。\n\n"+
                 "4   在「模型检测」中查看本次请求的路由信息或运行答题小测。每轮会消耗额度。\n\n"+
-                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.1 是独立的本地工具。",
+                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.2 是独立的本地工具。",
                 "查看官方说明", true,null)) Visit("https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt");
         }
 
@@ -247,17 +247,16 @@ namespace SlotDesk
             }
             else
             {
-                if(slots.Any(x=>x.LoggingIn)) return;
-                if(!Dialog("登录「"+p.Name+"」",
-                    "请在浏览器核对自己的 ChatGPT 账号。Trio 通过官方 CLI 读取账号标识、邮箱、套餐和额度，在登录、打开本程序、刷新及启动和结束终端时查询。\n\n"+
-                    "凭据由 Codex 保存在本机。Trio 保存备注、目录、项目预算及用量估算，不收集密码，也不改动桌面端登录。\n\n"+
-                    "请仅使用本设备允许登录的账号。每个账号独立计量。",
-                    "在浏览器登录",true,null)) return;
-                Start(i,ActionKind.Login);
+                OpenBrowser(i);
             }
         }
 
         async void Start(int i, ActionKind kind)
+        {
+            await RunAction(i,kind,null);
+        }
+
+        async Task RunAction(int i, ActionKind kind, Action<string> browser)
         {
             Slot s=slots[i];
             if (s.Working || closing) return;
@@ -265,6 +264,7 @@ namespace SlotDesk
             CancellationToken ct=s.Cancel!=null?s.Cancel.Token:stop.Token;
             s.Busy=kind==ActionKind.Login?"等待浏览器登录":kind==ActionKind.Logout?"正在退出登录":
                 kind==ActionKind.Open?"正在核对账号":"正在刷新账号";
+            s.VerifiedEmpty=false;
             s.Error=null;
             Render();
             bool canceled=false, acquired=false;
@@ -290,7 +290,7 @@ namespace SlotDesk
                             return new Account();
                         }
                         if (kind==ActionKind.Login && !(await bridge.Inspect(false,ct)).SignedIn)
-                            await bridge.Login(Browse,ct);
+                            await bridge.Login(browser,ct);
                         var current=await bridge.Inspect(true,ct);
                         if (kind==ActionKind.Open)
                         {
@@ -306,6 +306,7 @@ namespace SlotDesk
                 });
                 if (closing) return;
                 s.Account=result;
+                s.VerifiedEmpty=!result.SignedIn;
                 if (kind==ActionKind.Logout) {data.Detach(i);s.Alerted=false;return;}
                 Profile p=data.Slots[i];
                 bool final=s.FinishPending;
@@ -341,8 +342,7 @@ namespace SlotDesk
                 if (!closing)
                 {
                     Render();
-                    if(canceled && data.Slots[i].Id!=null) Start(i,ActionKind.Refresh);
-                    else if (s.FinishPending)
+                    if (!canceled && s.FinishPending)
                     {
                         s.FinishPending=false;
                         data.Slots[i].Ledger.Stop();
@@ -350,6 +350,10 @@ namespace SlotDesk
                     }
                 }
             }
+            // A callback may have completed just as the user canceled. Reconcile
+            // the isolated CLI login before returning control to the picker.
+            if (!closing && canceled && data.Slots[i].Id!=null)
+                await RunAction(i,ActionKind.Refresh,null);
         }
         async void Follow(Slot slot, Process process)
         {

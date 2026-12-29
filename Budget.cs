@@ -15,17 +15,18 @@ namespace SlotDesk
 {
     partial class Desk
     {
-        void AddAccount()
+        bool AddAccount()
         {
-            if (slots.Any(x=>x.Working)) return;
+            if (slots.Any(x=>x.LoggingIn)) return false;
             int n=slots.Count+1;
             while (data.Slots.Any(x=>x.Name=="账号 "+n.ToString("00"))) n++;
             data.Slots.Add(new Profile{Name="账号 "+n.ToString("00")});
             try { data.Save(); }
-            catch {data.Slots.RemoveAt(data.Slots.Count-1);SaveError();return;}
+            catch {data.Slots.RemoveAt(data.Slots.Count-1);return false;}
             slots.Add(new Slot());
             Render();
             Get<ScrollViewer>("Scroll").ScrollToEnd();
+            return true;
         }
         void RemoveAccount(int i)
         {

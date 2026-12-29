@@ -92,7 +92,7 @@
           <TextBlock x:Name="Warning" Foreground="#FFD19C" FontSize="14" TextWrapping="Wrap"/>
         </Border>
         <primitives:UniformGrid x:Name="Cards" Margin="23,0" Columns="3"/>
-        <TextBlock x:Name="NoCards" FontSize="16" Foreground="#C3CAD4" Visibility="Collapsed" Text="点击「添加账号」开始管理。" HorizontalAlignment="Center" Margin="20,100"/>
+        <TextBlock x:Name="NoCards" FontSize="16" Foreground="#C3CAD4" Visibility="Collapsed" Text="点击「从浏览器添加」开始管理。" HorizontalAlignment="Center" Margin="20,100"/>
       </StackPanel>
       <Grid Grid.Row="3" Margin="32,8,25,14">
         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
