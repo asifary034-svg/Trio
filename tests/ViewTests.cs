@@ -1,0 +1,168 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Windows.Threading;
+
+namespace SlotDesk
+{
+    partial class Desk
+    {
+        public void Fixture()
+        {
+            string[] nick={"个人开发","设计工具","实验项目"};
+            string[] mail={"mei","lee","anne"};
+            int[] a={76,41,8}, b={49,86,31};
+            string[] proj={@"D:\Projects\云端笔记",@"D:\Projects\数据看板",@"D:\Projects\交互原型"};
+            for(int i=0;i<3;i++)
+            {
+                var p=data.Slots[i];
+                p.Name=nick[i];p.Project=proj[i];
+                p.Shares[proj[0]]=new[]{60,30,10}[i];
+                p.Shares[proj[1]]=new[]{30,65,10}[i];
+                p.Shares[proj[2]]=new[]{0,5,70}[i];
+                slots[i].Account=new Account {SignedIn=true,IsChat=true,Plan="Plus",
+                    Email=mail[i]+"@example.com",UserId="user"+i,
+                    First=new Period {Remaining=a[i],Label="5 小时",Reset=DateTime.Now.AddHours(1+i)},
+                    Second=new Period {Remaining=b[i],Label="每周",Reset=DateTime.Now.AddDays(2+i)},
+                    Updated=DateTime.Now
+                };
+            }
+            Render();
+        }
+        public void CheckViews(string root)
+        {
+            ViewTests.Draw(Screen,1100,966,root,"Empty");
+            if(slots.Count!=5 || cards.Children.Count!=5 || data.Slots[4].Name!="账号 05" || !compact)
+                throw new Exception("Default five slots");
+            view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Fixture();
+            ViewTests.Draw(Screen,1100,1220,root,"Overview");
+            view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ViewTests.Draw(Screen,1100,760,root,"List");
+            if(!compact) throw new Exception("Compact toggle");
+            view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ViewTests.Draw(Screen,970,605,root,"Narrow");
+            data.Save();
+            data.Save();var load=new Store(data.Root);
+            if(load.Slots[1].Percent(load.Slots[1].Project)!=65) throw new Exception("Save and load");
+            var paths=data.Slots[0].Shares.Keys.ToList();
+            var parent=new Window();
+            var form=new BudgetGrid(data,slots,paths,parent,0,w=>null);
+            var wrap=new Border { Child=form.Body, Resources=Screen.Resources, Background=Art.B("#101215") };
+            System.Windows.Documents.TextElement.SetFontFamily(wrap,new FontFamily("Segoe UI, Microsoft YaHei UI"));
+            ViewTests.Draw(wrap,1150,596,root,"Budget");
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            var rows=(List<TextBox[]>)typeof(BudgetGrid).GetField("rows",flags).GetValue(form);
+            var save=(Button)typeof(BudgetGrid).GetField("save",flags).GetValue(form);
+            if(!save.IsEnabled) throw new Exception("Valid budget");
+            rows[0][0].Text="71"; if(save.IsEnabled) throw new Exception("Invalid 101");
+            rows[0][0].Text="-2"; if(save.IsEnabled) throw new Exception("Negative");
+            rows[0][0].Text="70"; if(!save.IsEnabled) throw new Exception("Valid 100");
+            typeof(BudgetGrid).GetMethod("Rebuild",flags).Invoke(form,null);
+            if(rows[0][0].Text!="70" || !save.IsEnabled) throw new Exception("Rebuild");
+            if(!form.Apply() || new Store(data.Root).Slots[0].Shares[paths[0]]!=70) throw new Exception("Save matrix");
+            int chosen=-1;
+            string selectedPath=null;
+            var picker=ProjectAccounts((index,path)=>{chosen=index;selectedPath=path;},()=>{});
+            var pane=new Border {Child=picker,Resources=Screen.Resources,Background=Art.B("#101215")};
+            System.Windows.Documents.TextElement.SetFontFamily(pane,new FontFamily("Segoe UI, Microsoft YaHei UI"));
+            ViewTests.Draw(pane,905,570,root,"Picker");
+            var entries=(StackPanel)((ScrollViewer)picker.Children[3]).Content;
+            if(entries.Children.Count!=3 || chosen!=-1) throw new Exception("No automatic selection");
+            var entry=(DockPanel)((Border)entries.Children[1]).Child;
+            ((Button)entry.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if(chosen!=1 || selectedPath!=paths[0] || !SelectForProject(chosen,selectedPath) ||
+               new Store(data.Root).Slots[1].Project!=paths[0] || data.Slots[2].Project!=paths[2])
+                throw new Exception("Project account selection");
+            slots[1].Running=true;
+            if(SelectForProject(1,paths[1]) || SelectForProject(0,paths[2]))
+                throw new Exception("Busy or unassigned slot");
+            slots[1].Running=false;
+            SelectForProject(1,paths[1]);
+            AddAccount();
+            if (slots.Count!=6 || new Store(data.Root).Slots.Count!=6) throw new Exception("Variable accounts");
+            slots.RemoveAt(5); data.Slots.RemoveAt(5); data.Save();
+            Console.WriteLine("PASS UI: five defaults, explicit project account choice, sixth account, running session guard");
+            slots[3].Account=new Account {SignedIn=true,IsChat=true,Plan="Plus", Email="hank@example.com",
+                First=new Period {Remaining=62,Label="5 小时",Reset=DateTime.Now.AddHours(2)},
+                Second=new Period {Remaining=72,Label="每周",Reset=DateTime.Now.AddDays(3)},Updated=DateTime.Now};
+            slots[4].Account=new Account {SignedIn=true,IsChat=true,Plan="Plus", Email="joy@example.com",
+                First=new Period {Remaining=93,Label="5 小时",Reset=DateTime.Now.AddHours(4)},
+                Second=new Period {Remaining=66,Label="每周",Reset=DateTime.Now.AddDays(5)},Updated=DateTime.Now};
+            view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Get<ScrollViewer>("Scroll").ScrollToTop();
+            ViewTests.Draw(Screen,1100,966,root,"Five");
+            view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            string first=data.Prepare(1),second=data.Prepare(2);
+            if(first==second || !Directory.Exists(first)) throw new Exception("Home separation");
+            exe=Path.Combine(root,"FakeCodex.exe");
+            Environment.SetEnvironmentVariable("TRIO_CASE",null);
+            for(int i=0;i<slots.Count;i++) data.Prepare(i);
+            RefreshAll();
+            Pump();
+            if(slots.Any(s=>s.Error!=null || s.Account.First==null || s.Account.First.Remaining!=76)) throw new Exception("Five profile refresh");
+            if(!Duplicate(1)) throw new Exception("Detect duplicate");
+            Start(4,ActionKind.Logout);
+            Pump();
+            if (slots[4].Account.SignedIn || data.Slots[4].Id!=null || !slots[2].Account.SignedIn) throw new Exception("Isolated logout");
+            Console.WriteLine("PASS UI: 5 simulated CLI refreshes, duplicate detection, individual logout");
+            data.Slots.RemoveAt(0);
+            if(data.Home(0)!=first) throw new Exception("Stable identity after removal");
+            slots.RemoveAt(0);
+            data.Save();
+            if(new Store(data.Root).Slots.Count!=4) throw new Exception("Preserve existing profile count");
+            Render();
+            ViewTests.Draw(Screen,656,820,root,"Small");
+            Console.WriteLine("PASS UI: initial, quota, small, editable matrix, storage, isolation, 5 profiles");
+        }
+        void Pump()
+        {
+            var timeout=DateTime.Now.AddSeconds(30);
+            while(slots.Any(s=>s.Working))
+            {
+                if(DateTime.Now>timeout) throw new TimeoutException();
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                System.Threading.Thread.Sleep(20);
+            }
+        }
+    }
+
+    class ViewTests
+    {
+        public static void Draw(FrameworkElement view,int width,int height,string root,string file)
+        {
+            view.Width=width;view.Height=height;
+            for(int k=0;k<2;k++) {
+                view.Measure(new Size(width,height));
+                view.Arrange(new Rect(0,0,width,height));
+                view.UpdateLayout();
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+            }
+            var image=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
+            image.Render(view);
+            var encoder=new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using(var fileOut=File.Create(Path.Combine(root,file+".png"))) encoder.Save(fileOut);
+        }
+        [STAThread]
+        static int Main(string[] args)
+        {
+            try
+            {
+                new Application();
+                System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                var dir=Path.Combine(args[0],"View-"+Guid.NewGuid().ToString("N"));
+                var desk=new Desk(new Store(dir),new Window(),"codex.exe");
+                desk.CheckViews(args[0]);
+                return 0;
+            }
+            catch(Exception e){Console.Error.WriteLine(e); return 1;}
+        }
+    }
+}

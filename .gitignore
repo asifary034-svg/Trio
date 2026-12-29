@@ -1,0 +1,26 @@
+# Local build and test output
+/bin/
+/obj/
+/.vs/
+/TestResults/
+*.exe
+*.pdb
+*.user
+*.tmp
+*.log
+*.zip
+*.bundle
+Thumbs.db
+
+# Local profiles, CLI state and credentials
+.codex/
+TrioForCodex/
+account-*/
+profiles.json
+auth.json
+sessions/
+*.sqlite*
+.env
+.env.*
+*.pem
+*.key
