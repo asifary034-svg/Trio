@@ -63,6 +63,7 @@ namespace SlotDesk
             closing=true;
             stop.Cancel();
             poll.Stop();
+            if(widget!=null) widget.Close();
             if (tray!=null) tray.Dispose();
         }
 
@@ -193,7 +194,8 @@ namespace SlotDesk
                 "2   打开「额度分配」，添加文件夹并给各账号填写项目比例。点「按项目选账号」，选择项目，再用指定账号打开新会话。\n\n"+
                 "3   按 Ctrl+R 或开启自动刷新。各账号单独计量。保持 Trio 打开，CLI 关闭时会再查一次并估算项目消耗。用量页使用浏览器当前账号。\n\n"+
                 "4   在「模型检测」中查看本次请求的路由信息或运行答题小测。每轮会消耗额度。\n\n"+
-                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.2 是独立的本地工具。",
+                "5   按 F8 开关悬浮窗。拖动标题定位，双击标题折叠，滚轮切换查看的账号。最小化主窗口后可以继续查看。\n\n"+
+                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.3 是独立的本地工具。",
                 "查看官方说明", true,null)) Visit("https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt");
         }
 

@@ -188,7 +188,7 @@ namespace SlotDesk
         public async Task Connect(CancellationToken cancel)
         {
             var init = await Call("initialize", new { clientInfo =
-                new {name = "trio_local", title = "Trio", version = "1.2.0"} }, cancel).ConfigureAwait(false);
+                new {name = "trio_local", title = "Trio", version = "1.3.0"} }, cancel).ConfigureAwait(false);
             string reported = init.S("codexHome");
             if (!string.IsNullOrWhiteSpace(reported))
             {

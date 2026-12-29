@@ -156,6 +156,7 @@ namespace SlotDesk
             view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Get<ScrollViewer>("Scroll").ScrollToTop();
             ViewTests.Draw(Screen,1100,966,root,"Five");
+            CheckWidget(root);
             view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             string first=data.Prepare(1),second=data.Prepare(2);
             if(first==second || !Directory.Exists(first)) throw new Exception("Home separation");
@@ -312,7 +313,7 @@ namespace SlotDesk
         {
             try
             {
-                new Application();
+                new Application {ShutdownMode=ShutdownMode.OnExplicitShutdown};
                 System.Threading.SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 var dir=Path.Combine(args[0],"View-"+Guid.NewGuid().ToString("N"));
                 var desk=new Desk(new Store(dir),new Window(),"codex.exe");

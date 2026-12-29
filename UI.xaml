@@ -3,6 +3,42 @@
   Background="#101215" TextElement.Foreground="#F3F5F6" TextElement.FontFamily="Segoe UI, Microsoft YaHei UI"
   TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
   <Grid.Resources>
+    <Style TargetType="ScrollBar" x:Key="SlimBar">
+      <Setter Property="Width" Value="9"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent" Margin="2,2,0,2">
+              <Grid.Resources>
+                <ControlTemplate x:Key="PageTrack" TargetType="RepeatButton">
+                  <Border Background="Transparent"/>
+                </ControlTemplate>
+              </Grid.Resources>
+              <Track x:Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageUpCommand" Template="{StaticResource PageTrack}"/>
+                </Track.DecreaseRepeatButton>
+                <Track.Thumb>
+                  <Thumb MinHeight="18" Cursor="Hand">
+                    <Thumb.Template>
+                      <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="Handle" Width="5" HorizontalAlignment="Center" Background="#4A5C64" CornerRadius="3"/>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Handle" Property="Background" Value="#89CBB8"/></Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Thumb.Template>
+                  </Thumb>
+                </Track.Thumb>
+                <Track.IncreaseRepeatButton>
+                  <RepeatButton Command="ScrollBar.PageDownCommand" Template="{StaticResource PageTrack}"/>
+                </Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="Button" x:Key="Base">
       <Setter Property="Height" Value="42"/>
       <Setter Property="Padding" Value="12,0"/>
@@ -52,6 +88,7 @@
       <Border BorderBrush="#292D33" BorderThickness="0,0,0,1" Background="#14171B" Padding="32,14,24,14">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="Float" Margin="0,0,3,0"/>
             <Button x:Name="Quality"/>
             <Button x:Name="Watch"/>
             <Button x:Name="Privacy"/>

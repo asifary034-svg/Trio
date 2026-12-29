@@ -62,6 +62,7 @@ namespace SlotDesk
             privacy=Get<Button>("Privacy");
             usage=Get<Button>("Usage");
             help=Get<Button>("Help");
+            SetupWidget();
             Art.Content(help,"help","使用说明");
             Art.Content(usage,"link","官方用量页","在浏览器中打开官方用量页，使用浏览器当前账号");
             privacy.Click+=delegate {showEmail=!showEmail; Render();};
@@ -71,7 +72,12 @@ namespace SlotDesk
             Screen.SizeChanged+=delegate { Reflow(); };
             Screen.PreviewKeyDown+=delegate(object sender, KeyEventArgs args)
             {
-                if (args.Key==Key.F5 || (args.Key==Key.R && Keyboard.Modifiers==ModifierKeys.Control))
+                if (args.Key==Key.F8)
+                {
+                    if(!args.IsRepeat) ToggleWidget();
+                    args.Handled=true;
+                }
+                else if (args.Key==Key.F5 || (args.Key==Key.R && Keyboard.Modifiers==ModifierKeys.Control))
                 {
                     RefreshAll();
                     args.Handled=true;
@@ -90,6 +96,7 @@ namespace SlotDesk
             if (next!=compact) {compact=next;Render();}
             var vis=w>845 ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("Product").Visibility=Get<Border>("Sep").Visibility=vis;
+            Art.Content(help,"help",w<740?"":"使用说明","使用说明");
             Get<TextBlock>("Count").Visibility=w>=838 ? Visibility.Visible : Visibility.Collapsed;
             var spacing=new Thickness(w<760?4:14,0,w<760?4:14,0);
             add.Padding=assign.Padding=refresh.Padding=choose.Padding=spacing;
@@ -107,7 +114,11 @@ namespace SlotDesk
             }
             return false;
         }
-        public void UpdateTime() { foreach (var item in tick) item(); }
+        public void UpdateTime()
+        {
+            foreach (var item in tick) item();
+            if(widget!=null) widget.Sync(false);
+        }
         internal void Render()
         {
             tick.Clear();
