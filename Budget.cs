@@ -323,7 +323,7 @@ namespace SlotDesk
             for(int i=0;i<n;i++)
             {
                 var p=old[i];
-                var next=new Profile {Id=p.Id,Name=p.Name,Ledger=p.Ledger,Alert=Parse(levels[i])};
+                var next=new Profile {Id=p.Id,Name=p.Name,Ledger=p.Ledger,Checks=p.Checks,Alert=Parse(levels[i])};
                 for(int j=0;j<paths.Count;j++) next.Shares.Add(paths[j],Parse(rows[j][i]));
                 next.Project=next.Percent(p.Project)>0?p.Project:paths.FirstOrDefault(path=>next.Percent(path)>0);
                 data.Slots.Add(next);

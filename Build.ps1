@@ -12,11 +12,17 @@ $src=@(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' | ForEach-Object 
 if ($LASTEXITCODE) { throw 'Build failed' }
 if (!$Test) { return }
 $unit=Join-Path $PSScriptRoot 'tests'
-$plans=@('FakeCodex','ProtocolTests','AllowanceTests','ViewTests')
+$plans=@('FakeCodex','ProtocolTests','AllowanceTests','ViewTests','QuizTests','ProbeStub','ProbeTests')
 if ($Real) { $plans+='ConcurrentTests' }
 foreach ($suite in $plans) {
     if ($suite -eq 'ViewTests') {
         & $csc @common @ui /target:exe "/out:$OutDir\ViewTests.exe" /main:SlotDesk.ViewTests @src "$unit\ViewTests.cs"
+    } elseif ($suite -eq 'QuizTests') {
+        & $csc @common /target:exe "/out:$OutDir\QuizTests.exe" "$PSScriptRoot\QualityQuiz.cs" "$unit\QuizTests.cs"
+    } elseif ($suite -eq 'ProbeStub') {
+        & $csc @common /target:exe "/out:$OutDir\ProbeStub.exe" "$unit\ProbeStub.cs"
+    } elseif ($suite -eq 'ProbeTests') {
+        & $csc @common /target:exe "/out:$OutDir\ProbeTests.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Probe.cs" "$unit\ProbeTests.cs"
     } else {
         & $csc @common /target:exe "/out:$OutDir\$suite.exe" "$PSScriptRoot\Launcher.cs" "$PSScriptRoot\Account.cs" "$PSScriptRoot\Allowance.cs" "$unit\$suite.cs"
     }
@@ -28,6 +34,10 @@ if ($Real) { $opts+='--real' }
 if ($LASTEXITCODE) { throw 'Protocol tests failed' }
 & "$OutDir\AllowanceTests.exe"
 if ($LASTEXITCODE) { throw 'Allowance tests failed' }
+& "$OutDir\QuizTests.exe"
+if ($LASTEXITCODE) { throw 'Quiz tests failed' }
+& "$OutDir\ProbeTests.exe" "$OutDir\ProbeStub.exe" (Join-Path $OutDir ("probe-"+[guid]::NewGuid().ToString('N')))
+if ($LASTEXITCODE) { throw 'Probe tests failed' }
 & "$OutDir\ViewTests.exe" $OutDir
 if ($LASTEXITCODE) { throw 'Layout tests failed' }
 if ($Real) {

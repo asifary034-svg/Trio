@@ -52,6 +52,7 @@
       <Border BorderBrush="#292D33" BorderThickness="0,0,0,1" Background="#14171B" Padding="32,14,24,14">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <Button x:Name="Quality"/>
             <Button x:Name="Watch"/>
             <Button x:Name="Privacy"/>
             <Button x:Name="Help"/>

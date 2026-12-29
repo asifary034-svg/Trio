@@ -30,7 +30,7 @@ namespace SlotDesk
         readonly List<Slot> slots = new List<Slot>();
         readonly Button refresh, privacy, usage, help, add, assign, watch;
         bool auto, compact, preferCompact;
-        readonly Button view,choose;
+        readonly Button view,choose,quality;
         string exe;
         bool showEmail, closing;
         readonly List<Action> tick = new List<Action>();
@@ -46,6 +46,9 @@ namespace SlotDesk
             add=Get<Button>("Add");
             assign=Get<Button>("Assign");
             watch=Get<Button>("Watch");
+            quality=Get<Button>("Quality");
+            Art.Content(quality,"pulse","模型检测","路由检测与降智检测");
+            quality.Click+=delegate{OpenQuality(-1);};
             view=Get<Button>("ViewMode");
             choose=Get<Button>("ChooseAccount");
             Art.Content(choose,"terminal","按项目选账号","为项目选择账号，打开新的 Codex CLI 会话");
@@ -85,7 +88,7 @@ namespace SlotDesk
             view.Visibility=w>=920?Visibility.Visible:Visibility.Collapsed;
             cards.Columns=next ? 1 : w>=942 ? 3 : w>=666 ? 2 : 1;
             if (next!=compact) {compact=next;Render();}
-            var vis=w>778 ? Visibility.Visible : Visibility.Collapsed;
+            var vis=w>845 ? Visibility.Visible : Visibility.Collapsed;
             Get<TextBlock>("Product").Visibility=Get<Border>("Sep").Visibility=vis;
             Get<TextBlock>("Count").Visibility=w>=838 ? Visibility.Visible : Visibility.Collapsed;
             var spacing=new Thickness(w<760?6:16,0,w<760?6:16,0);
@@ -121,6 +124,7 @@ namespace SlotDesk
             add.IsEnabled=!working;
             assign.IsEnabled=!working && slots.Count>0;
             choose.IsEnabled=!working && slots.Count>0;
+            quality.IsEnabled=!working && slots.Count>0;
             Art.Content(watch,"clock",auto?"自动刷新中":"自动刷新",auto?"停止每 2 分钟刷新":"每 2 分钟刷新一次，关闭程序即停止");
             var alertNames=data.Slots.Where((p,i)=>p.Low(slots[i].Account)).Select(p=>p.Name).ToArray();
             Get<Border>("Banner").Visibility=alertNames.Length==0 ? Visibility.Collapsed:Visibility.Visible;

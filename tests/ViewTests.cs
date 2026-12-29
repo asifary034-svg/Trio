@@ -35,6 +35,61 @@ namespace SlotDesk
             }
             Render();
         }
+        void CheckQuality(string root)
+        {
+            data.Prepare(0);
+            var p=data.Slots[0];
+            var a=slots[0].Account;
+            string id=QualitySample.AccountKey(p,a);
+            if (id==null || id==QualitySample.AccountKey(p,slots[1].Account)) throw new Exception("Account-bound history");
+            var fake=Path.Combine(root,"ProbeStub.exe");
+            using (var c=new System.Threading.CancellationTokenSource(15000))
+            {
+                var actualRoute=Measure(fake,data.Home(0),p,a,true,c.Token).GetAwaiter().GetResult();
+                var actualGrade=Measure(fake,data.Home(0),p,a,false,c.Token).GetAwaiter().GetResult();
+                if(actualRoute.ToModel!="demo-route" || actualRoute.Correct!=null || actualGrade.Routed || actualGrade.Score!=8)
+                    throw new Exception("End-to-end simulation");
+                bool rejected=false;
+                try {Measure(fake,data.Home(0),p,slots[1].Account,true,c.Token).GetAwaiter().GetResult();}
+                catch(Notice e) {rejected=e.Message.Contains("账号已变化");}
+                if(!rejected) throw new Exception("Mismatched identity");
+                Console.WriteLine("PASS end-to-end simulated route, quiz, changed login");
+            }
+            var answer=Enumerable.Range(1,8).ToDictionary(n=>"q"+n,n=>QualityQuiz.Expected[n-1]);
+            var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+            var response=new ProbeReply {Model="demo-model-A",Effort="medium", Text=json.Serialize(answer)};
+            for(int i=1;i<=3;i++)
+            {
+                var prev=Evaluate(response,id,false,6+i);
+                prev.Time=DateTime.Now.AddDays(-i).ToString("yyyy-MM-dd HH:mm");
+                p.Checks.Add(prev);
+            }
+            answer["q2"]="wrong"; answer["q6"]="wrong";
+            response.Text=json.Serialize(answer);
+            var quiz=Evaluate(response,id,false,8);
+            p.Checks.Insert(0,quiz);
+            if(quiz.Score!=6 || !QualitySample.Comparison(p.Checks).StartsWith("低于")) throw new Exception("History median");
+            response.Text="OK";
+            response.FromModel="demo-model-A";
+            response.ToModel="demo-model-B";
+            var route=Evaluate(response,id,true,2);
+            if(route.Correct!=null || !route.Routed || !route.Route.Contains("demo-model-B") ||
+                Evaluate(response,id,false,1).Correct!=null) throw new Exception("Route without grade");
+            quiz.FromModel=response.FromModel;
+            quiz.ToModel=response.ToModel;
+            if(QualitySample.Comparison(p.Checks).StartsWith("低于")) throw new Exception("Do not compare across route");
+            quiz.FromModel=null;quiz.ToModel=null;
+            if(quiz.Routed || !quiz.Route.Contains("未确认")) throw new Exception("No event");
+            p.Checks.Insert(0,route);
+            var panel=new QualityPanel(this,0);
+            var wrap=new Border { Child=panel.Body, Resources=Screen.Resources, Background=Art.B("#101215") };
+            System.Windows.Documents.TextElement.SetFontFamily(wrap,new FontFamily("Segoe UI, Microsoft YaHei UI"));
+            ViewTests.Draw(wrap,932,784,root,"Quality");
+            data.Save();
+            if (new Store(data.Root).Slots[0].Checks.Count!=5) throw new Exception("Persist checks");
+            if(File.ReadAllText(Path.Combine(data.Root,"profiles.json")).Contains(a.Email)) throw new Exception("Email persisted");
+            Console.WriteLine("PASS UI: route vs settings, grading, comparable history, private local summaries");
+        }
         public void CheckViews(string root)
         {
             ViewTests.Draw(Screen,1100,966,root,"Empty");
@@ -48,6 +103,7 @@ namespace SlotDesk
             if(!compact) throw new Exception("Compact toggle");
             view.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             ViewTests.Draw(Screen,970,605,root,"Narrow");
+            CheckQuality(root);
             data.Save();
             data.Save();var load=new Store(data.Root);
             if(load.Slots[1].Percent(load.Slots[1].Project)!=65) throw new Exception("Save and load");
@@ -67,6 +123,8 @@ namespace SlotDesk
             typeof(BudgetGrid).GetMethod("Rebuild",flags).Invoke(form,null);
             if(rows[0][0].Text!="70" || !save.IsEnabled) throw new Exception("Rebuild");
             if(!form.Apply() || new Store(data.Root).Slots[0].Shares[paths[0]]!=70) throw new Exception("Save matrix");
+            if(data.Slots[0].Checks.Count!=5) throw new Exception("Preserve history after budget edit");
+            rows[0][0].Text="60"; if(!form.Apply()) throw new Exception("Restore sample allocation");
             int chosen=-1;
             string selectedPath=null;
             var picker=ProjectAccounts((index,path)=>{chosen=index;selectedPath=path;},()=>{});

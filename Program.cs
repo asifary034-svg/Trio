@@ -7,7 +7,7 @@ using System.Reflection;
 [assembly: AssemblyTitle("Trio")]
 [assembly: AssemblyDescription("Codex 账号与项目额度管理器")]
 [assembly: AssemblyProduct("Trio")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace SlotDesk
 {

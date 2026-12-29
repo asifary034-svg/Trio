@@ -15,11 +15,13 @@ namespace SlotDesk
         public int Alert {get;set;}
         public Dictionary<string,int> Shares {get;set;}
         public Allowance Ledger {get;set;}
+        public List<QualitySample> Checks {get;set;}
         public Profile()
         {
             Alert=10;
             Shares=new Dictionary<string,int>();
             Ledger=new Allowance();
+            Checks=new List<QualitySample>();
         }
         public int Percent(string project)
         {
@@ -64,6 +66,9 @@ namespace SlotDesk
                     item.Shares.Values.Sum()>100)
                     throw new InvalidDataException();
                 item.Ledger.Stop();
+                item.Checks=(item.Checks??new List<QualitySample>()).Where(c=>c!=null &&
+                    (c.Correct==null || c.Correct.Length==QualityQuiz.Labels.Length) &&
+                    (c.Suite==QualityQuiz.Version || c.Suite==QualitySample.RouteSuite)).Take(20).ToList();
                 if(item.Percent(item.Project)==0) item.Project=item.Shares.FirstOrDefault(x=>x.Value>0).Key;
             }
             Slots = items;

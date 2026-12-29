@@ -37,7 +37,7 @@ namespace SlotDesk
         }
         void OnTick(object sender, EventArgs e)
         {
-            if(owner.IsEnabled && File.Exists(exe)) RefreshAll();
+            if(!qualityOpen && owner.IsEnabled && File.Exists(exe)) RefreshAll();
         }
         void Notify(Slot s, Profile p)
         {
@@ -105,6 +105,7 @@ namespace SlotDesk
             item("edit","修改名称",delegate{ Rename(i); },false);
             if (!slots[i].Running) item("folder","选择项目",delegate{ Project(i); },false);
             item("budget","额度分配",delegate{ Allocation(i); },false);
+            if (slots[i].Account.IsChat) item("pulse","模型检测",delegate{OpenQuality(i);},false);
             if (data.Slots[i].Id==null && !slots.Any(x=>x.Working))
                 item("close","移除账号",delegate{RemoveAccount(i);},true);
             if (data.Slots[i].Id!=null && exe!=null)
@@ -191,7 +192,8 @@ namespace SlotDesk
                 "1   在卡片上登录自己的 ChatGPT 账号。请在浏览器核对账号，设备可登录的付费账号数量由官方决定。\n\n"+
                 "2   打开「额度分配」，添加文件夹并给各账号填写项目比例。点「按项目选账号」，选择项目，再用指定账号打开新会话。\n\n"+
                 "3   按 Ctrl+R 或开启自动刷新。各账号单独计量。保持 Trio 打开，CLI 关闭时会再查一次并估算项目消耗。用量页使用浏览器当前账号。\n\n"+
-                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.0 是独立的本地工具。",
+                "4   在「模型检测」中查看本次请求的路由信息或运行答题小测。每轮会消耗额度。\n\n"+
+                "通过卡片的「···」退出登录。资料存放在 %LOCALAPPDATA%\\TrioForCodex，请勿分享该目录。\n\nTrio 1.1 是独立的本地工具。",
                 "查看官方说明", true,null)) Visit("https://help.openai.com/en/articles/20001559-understanding-card-and-device-limits-in-chatgpt");
         }
 
